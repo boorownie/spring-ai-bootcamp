@@ -22,10 +22,11 @@ public class FaqLoader {
      * FAQ 파일을 읽어 전체 내용을 반환합니다.
      */
     public String loadDocument(String filePath) {
-        // TODO: 파일을 읽어 문자열로 반환하세요.
-        //   파일이 존재하지 않는 경우를 처리하세요 (명확한 에러 발생).
-
-        throw new UnsupportedOperationException("구현하세요");
+        try {
+            return Files.readString(Path.of(filePath));
+        } catch (IOException e) {
+            throw new RuntimeException("FAQ 파일을 읽을 수 없습니다: " + filePath, e);
+        }
     }
 
     /**

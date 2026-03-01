@@ -53,12 +53,17 @@ public class InMemoryVectorStore {
      * -1과 1 사이의 값을 반환합니다. 높을수록 더 유사합니다.
      */
     public static double cosineSimilarity(float[] a, float[] b) {
-        // TODO: 코사인 유사도를 구현하세요.
-        //   공식: dot(a, b) / (magnitude(a) * magnitude(b))
-        //   여기서 dot(a,b) = sum(a[i] * b[i])
-        //   magnitude(x) = sqrt(sum(x[i] * x[i]))
+        double dot = 0.0;
+        double magA = 0.0;
+        double magB = 0.0;
 
-        throw new UnsupportedOperationException("구현하세요");
+        for (int i = 0; i < a.length; i++) {
+            dot  += a[i] * b[i];
+            magA += a[i] * a[i];
+            magB += b[i] * b[i];
+        }
+
+        return dot / (Math.sqrt(magA) * Math.sqrt(magB));
     }
 
     public int size() {

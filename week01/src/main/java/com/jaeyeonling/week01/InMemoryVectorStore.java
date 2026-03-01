@@ -40,11 +40,13 @@ public class InMemoryVectorStore {
      * @return 유사도 순으로 정렬된 (높은 것 먼저) 가장 유사한 청크들의 텍스트
      */
     public List<String> search(float[] queryVector, int topK) {
-        // TODO: 저장된 각 청크에 대해 queryVector와의 코사인 유사도를 계산하세요.
-        //   유사도 내림차순으로 정렬. 상위 K개 텍스트를 반환.
-        //   아래 cosineSimilarity()를 참고하세요.
-
-        throw new UnsupportedOperationException("구현하세요");
+        return store.stream()
+                .sorted((a, b) -> Double.compare(
+                        cosineSimilarity(queryVector, b.vector()),
+                        cosineSimilarity(queryVector, a.vector())))
+                .limit(topK)
+                .map(EmbeddedChunk::text)
+                .toList();
     }
 
     /**

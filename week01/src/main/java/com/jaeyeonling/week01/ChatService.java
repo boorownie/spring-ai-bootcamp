@@ -2,6 +2,7 @@ package com.jaeyeonling.week01;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,10 +24,22 @@ public class ChatService {
 
     private final ChatClient chatClient;
     private final EmbeddingModel embeddingModel;
+    private final InMemoryVectorStore vectorStore;
 
-    public ChatService(ChatClient.Builder chatClientBuilder, EmbeddingModel embeddingModel) {
+    public ChatService(
+            ChatClient.Builder chatClientBuilder,
+            EmbeddingModel embeddingModel,
+            FaqLoader faqLoader,
+            InMemoryVectorStore vectorStore,
+            @Value("${faq.file-path}") String faqFilePath
+    ) {
         this.chatClient = chatClientBuilder.build();
         this.embeddingModel = embeddingModel;
+        this.vectorStore = vectorStore;
+
+        // 애플리케이션 시작 시 FAQ를 로드하고 임베딩
+        String content = faqLoader.loadDocument(faqFilePath);
+        vectorStore.addAll(faqLoader.splitIntoChunks(content), embeddingModel);
     }
 
     /**
@@ -36,23 +49,32 @@ public class ChatService {
      * @return 답변과 토큰 사용량이 포함된 ChatController.ChatResponse
      */
     public ChatController.ChatResponse answer(String question) {
-        // TODO: 1단계 — FAQ 문서 로드 (힌트: FaqLoader 참고)
-        //   FAQ 파일을 어떻게 찾나요? 프로젝트 루트 기준 ../data/faq.md에 있습니다.
-        //   application.yml로 경로를 설정 가능하게 만들 수도 있습니다.
+        // 1. 질문을 벡터로 변환 후 관련 청크 검색
+        float[] queryVector = embeddingModel.embed(question);
+        String context = String.join("\n\n", vectorStore.search(queryVector, 3));
 
-        // TODO: 2단계 — FAQ의 관련 섹션 찾기
-        //   옵션 A (단순): 전체 문서를 컨텍스트로 사용.
-        //   옵션 B (개선): 청크로 분할, 임베딩, 유사도로 검색.
-        //   A로 시작하세요. 토큰 비용을 보면 B를 원하게 됩니다.
+        // 2. 컨텍스트 + 질문으로 LLM 호출
+        var response = chatClient.prompt()
+                .system("""
+                        당신은 초록 코퍼레이션의 FAQ 도우미입니다.
+                        반드시 아래 FAQ 내용만 참고하여 답변하세요.
+                        FAQ에 없는 내용은 "해당 내용은 FAQ에서 찾을 수 없습니다."라고 답하세요.
+                        
+                        FAQ:
+                        """ + context)
+                .user(question)
+                .call()
+                .chatResponse();
 
-        // TODO: 3단계 — 컨텍스트로 프롬프트 구성 후 LLM 호출
-        //   chatClient.prompt().system(...).user(...).call() 사용
-        //   시스템 프롬프트는 LLM이 제공된 컨텍스트에만 기반해 답하도록 지시해야 합니다.
-
-        // TODO: 4단계 — 응답에서 토큰 사용량 추출
-        //   전체 응답(메타데이터 포함)을 얻으려면 .call().content() 대신
-        //   .call().chatResponse()를 사용하세요.
-
-        throw new UnsupportedOperationException("구현하세요 — 작동하는 가장 단순한 방법부터 시작하세요");
+        // 3. 토큰 사용량 추출
+        var usage = response.getMetadata().getUsage();
+        return new ChatController.ChatResponse(
+                response.getResult().getOutput().getText(),
+                new ChatController.TokenUsage(
+                        usage.getPromptTokens().intValue(),
+                        usage.getCompletionTokens().intValue(),
+                        usage.getTotalTokens().intValue()
+                )
+        );
     }
 }

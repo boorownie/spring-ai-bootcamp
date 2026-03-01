@@ -16,13 +16,12 @@ public class MarkdownHeaderChunker implements ChunkingStrategy {
 
     @Override
     public List<String> split(String content) {
-        // TODO: "###" 헤더로 내용을 분할하세요.
-        //   각 청크는 하나의 Q&A 섹션(헤더 + 본문)이어야 합니다.
-        //   빈 청크는 필터링하세요.
-        //
-        //   힌트: "(?=### )"와 같은 정규식으로 구분자를 유지하면서 분할하세요.
-        //   참고: 1주차 FaqLoader.splitIntoChunks()
-
-        throw new UnsupportedOperationException("구현하세요");
+        if (content == null || content.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(content.split("(?=### )"))
+                .map(String::strip)
+                .filter(chunk -> !chunk.isBlank() && chunk.contains("###"))
+                .toList();
     }
 }

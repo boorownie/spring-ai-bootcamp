@@ -39,12 +39,10 @@ public class FaqLoader {
      * @return 텍스트 청크 목록, 각 청크는 하나의 Q&A 섹션을 포함
      */
     public List<String> splitIntoChunks(String content) {
-        // TODO: 내용을 의미 있는 청크로 분할하세요.
-        //   단순 방법: "### "로 분할 (각 Q&A 섹션)
-        //   빈 청크는 필터링.
-        //   더 나은 컨텍스트를 위해 상위 섹션 헤더 (## 배송, ## 반품 등)를
-        //   포함하는 것도 좋습니다 — 하지만 1주차에서는 선택 사항입니다.
 
-        throw new UnsupportedOperationException("구현하세요");
+        return Arrays.stream(content.split("### "))
+                .map(String::trim)
+                .filter(chunk -> !chunk.isBlank())
+                .toList();
     }
 }

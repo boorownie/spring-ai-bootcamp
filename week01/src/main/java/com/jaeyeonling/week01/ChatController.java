@@ -28,11 +28,15 @@ public class ChatController {
 
     @PostMapping("/chat")
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
-        // TODO: 요청 검증 (question이 비어있으면 안 됨)
-        // TODO: chatService.answer()를 호출하고 결과를 반환
-        // TODO: 에러를 우아하게 처리 (스택 트레이스가 아닌 500 메시지 반환)
+        if (request.question() == null || request.question().isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
 
-        throw new UnsupportedOperationException("구현하세요 — mission/MISSION.md 참고");
+        try {
+            return ResponseEntity.ok(chatService.answer(request.question()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
     }
 
     public record ChatRequest(String question) {}

@@ -3,6 +3,8 @@ package com.jaeyeonling.week02;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.evaluation.EvaluationRequest;
@@ -26,6 +28,8 @@ import java.util.List;
  */
 @Component
 public class EvaluationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(EvaluationRunner.class);
 
     private final ChatService chatService;
     private final RelevancyEvaluator evaluator;
@@ -66,9 +70,15 @@ public class EvaluationRunner {
     public EvaluationReport runEvaluation(List<TestQuestion> testQuestions) {
         int passed = 0;
         int failed = 0;
+        int total = testQuestions.size();
         List<FailedQuestion> failures = new java.util.ArrayList<>();
 
-        for (TestQuestion tq : testQuestions) {
+        log.info("평가 시작 — 총 {}개 질문", total);
+
+        for (int i = 0; i < testQuestions.size(); i++) {
+            TestQuestion tq = testQuestions.get(i);
+            log.info("[{}/{}] 질문 처리 중: {}", i + 1, total, tq.question());
+
             String actualAnswer = chatService.answerQuestion(tq.question());
 
             EvaluationRequest request = new EvaluationRequest(
@@ -80,8 +90,10 @@ public class EvaluationRunner {
 
             if (response.isPass()) {
                 passed++;
+                log.info("[{}/{}] ✅ 통과", i + 1, total);
             } else {
                 failed++;
+                log.info("[{}/{}] ❌ 실패 — 피드백: {}", i + 1, total, response.getFeedback());
                 failures.add(new FailedQuestion(
                         tq.question(),
                         tq.expectedAnswer(),
@@ -91,8 +103,8 @@ public class EvaluationRunner {
             }
         }
 
-        int total = testQuestions.size();
         double accuracy = total == 0 ? 0.0 : (double) passed / total * 100.0;
+        log.info("평가 완료 — 통과: {}/{} (정확도: {:.1f}%)", passed, total, accuracy);
         return new EvaluationReport(total, passed, failed, accuracy, failures);
     }
 

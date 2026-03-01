@@ -44,39 +44,48 @@ public class QueryController {
 
     @PostMapping("/query")
     public ResponseEntity<QueryResponse> query(@RequestBody QueryRequest request) {
-        // TODO: 요청 검증 (question이 비어있으면 안 됨)
+        // 요청 검증
+        if (request.question() == null || request.question().isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
 
-        // TODO: 먼저 vectorStore에서 관련 컨텍스트 문서를 검색하세요.
-        //   List<Document> sources = vectorStore.similaritySearch(
-        //       SearchRequest.builder().query(request.question()).topK(5).build()
-        //   );
+        // VectorStore에서 관련 문서 검색
+        List<Document> sources = vectorStore.similaritySearch(
+                SearchRequest.builder().query(request.question()).topK(5).build()
+        );
 
-        // TODO: 검색된 문서에서 컨텍스트 문자열을 구성하세요.
-        //   String context = sources.stream()
-        //       .map(Document::getText)
-        //       .collect(java.util.stream.Collectors.joining("\n\n"));
+        // 검색된 문서로 컨텍스트 구성
+        String context = sources.stream()
+                .map(Document::getText)
+                .collect(java.util.stream.Collectors.joining("\n\n"));
 
-        // TODO: 시스템 프롬프트에 컨텍스트를 주입하여 chatClient를 호출하세요.
-        //   ChatResponse response = chatClient.prompt()
-        //       .system("다음 컨텍스트만을 사용하여 질문에 답하세요:\n\n" + context)
-        //       .user(request.question())
-        //       .call()
-        //       .chatResponse();
+        // 컨텍스트를 시스템 프롬프트에 주입하여 LLM 호출
+        org.springframework.ai.chat.model.ChatResponse response = chatClient.prompt()
+                .system("다음 컨텍스트만을 사용하여 질문에 답하세요. " +
+                        "컨텍스트에 없는 내용은 모른다고 답하세요.\n\n" + context)
+                .user(request.question())
+                .call()
+                .chatResponse();
 
-        // TODO: ChatResponse에서 답변 텍스트 추출
-        //   response.getResult().getOutput().getText()
+        // 답변 및 토큰 사용량 추출
+        String answer = response.getResult().getOutput().getText();
+        var usage = response.getMetadata().getUsage();
 
-        // TODO: ChatResponse에서 토큰 사용량 추출
-        //   response.getMetadata().getUsage()
+        // source 메타데이터를 소스 레이블로 변환
+        List<String> sourceLabels = sources.stream()
+                .map(doc -> (String) doc.getMetadata().getOrDefault("source", "unknown"))
+                .distinct()
+                .toList();
 
-        // TODO: 각 소스 Document의 메타데이터 "source" 필드를 소스 레이블로 변환하세요.
-        //   sources.stream()
-        //       .map(doc -> (String) doc.getMetadata().getOrDefault("source", "unknown"))
-        //       .distinct().toList()
-
-        // TODO: 답변, 소스, 토큰 사용량이 포함된 QueryResponse 반환
-
-        throw new UnsupportedOperationException("구현하세요 — mission/MISSION.md 참고");
+        return ResponseEntity.ok(new QueryResponse(
+                answer,
+                sourceLabels,
+                new TokenUsage(
+                        usage.getPromptTokens(),
+                        usage.getCompletionTokens(),
+                        usage.getTotalTokens()
+                )
+        ));
     }
 
     public record QueryRequest(String question) {}

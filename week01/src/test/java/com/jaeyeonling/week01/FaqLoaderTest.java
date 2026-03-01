@@ -2,7 +2,11 @@ package com.jaeyeonling.week01;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
@@ -14,6 +18,50 @@ import static org.assertj.core.api.Assertions.*;
 class FaqLoaderTest {
 
     private final FaqLoader faqLoader = new FaqLoader();
+
+    // ───────────────────────────────────────────
+    // loadDocument() 테스트
+    // ───────────────────────────────────────────
+
+    @Test
+    @DisplayName("정상 파일 경로를 전달하면 파일 내용이 문자열로 반환된다")
+    void loadDocument_returnsFileContent(@TempDir Path tempDir) throws IOException {
+        // given
+        Path file = tempDir.resolve("faq.md");
+        String expected = "### 배송은 얼마나 걸리나요?\n표준 배송은 영업일 기준 3-5일입니다.";
+        Files.writeString(file, expected);
+
+        // when
+        String result = faqLoader.loadDocument(file.toString());
+
+        // then
+        assertThat(result).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 파일 경로를 전달하면 예외가 발생한다")
+    void loadDocument_throwsExceptionForMissingFile() {
+        // given
+        String nonExistentPath = "/tmp/does_not_exist_faq.md";
+
+        // when & then
+        assertThatThrownBy(() -> faqLoader.loadDocument(nonExistentPath))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    @DisplayName("빈 파일을 전달하면 빈 문자열이 반환된다")
+    void loadDocument_returnsEmptyStringForEmptyFile(@TempDir Path tempDir) throws IOException {
+        // given
+        Path emptyFile = tempDir.resolve("empty.md");
+        Files.writeString(emptyFile, "");
+
+        // when
+        String result = faqLoader.loadDocument(emptyFile.toString());
+
+        // then
+        assertThat(result).isEmpty();
+    }
 
     @Test
     @DisplayName("splitIntoChunks가 FAQ 내용에서 비어있지 않은 청크를 생성한다")

@@ -26,11 +26,10 @@ public class InMemoryVectorStore {
      * FAQ를 로드한 후 시작 시 한 번 호출하세요.
      */
     public void addAll(List<String> texts, EmbeddingModel embeddingModel) {
-        // TODO: 각 텍스트에 대해 embeddingModel.embed(text)를 사용해 임베딩 벡터를 생성하고
-        //   EmbeddedChunk로 저장하세요.
-        //   힌트: embeddingModel.embed(text)는 float[]를 반환합니다
-
-        throw new UnsupportedOperationException("구현하세요");
+        for (String text : texts) {
+            float[] vector = embeddingModel.embed(text);
+            store.add(new EmbeddedChunk(text, vector));
+        }
     }
 
     /**
